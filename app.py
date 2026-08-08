@@ -90,6 +90,23 @@ def style_fig(fig, height=450):
     fig.update_yaxes(gridcolor="#ececec", linecolor="#aaa")
     return fig
 
+def display_aligned_table(df, left_columns=None):
+    """Center concise values while leaving names and narrative fields readable."""
+    left_columns=set(left_columns or [])
+    centered=[column for column in df.columns if column not in left_columns]
+    styler=df.style
+    if centered:
+        styler=styler.set_properties(subset=centered,**{"text-align":"center"})
+    if left_columns:
+        existing_left=[column for column in df.columns if column in left_columns]
+        if existing_left:
+            styler=styler.set_properties(subset=existing_left,**{"text-align":"left"})
+    styler=styler.set_table_styles([
+        {"selector":"th","props":[("text-align","center")]},
+        {"selector":"td","props":[("vertical-align","middle")]},
+    ])
+    st.dataframe(styler,use_container_width=True,hide_index=True)
+
 def personnel_score(season_row, situation):
     """Transparent team-context score used to compare candidate personnel groups."""
     weights = {
@@ -215,7 +232,7 @@ elif page == "Era & Unit Rankings":
     table.columns=["Season","Wins","Losses","Points / Game","Points Allowed / Game","Offense Yards / Game","Defense Yards Allowed / Game","3rd Down Offense %","3rd Down Defense %","Postseason"]
     table=table.sort_values("Season",ascending=False)
     table["Season"]=table["Season"].astype(int).astype(str)
-    st.dataframe(table,use_container_width=True,hide_index=True)
+    display_aligned_table(table,left_columns=["Postseason"])
 
 elif page == "Coverage & Third Down":
     st.subheader("Coverage Suitability and Money-Down Performance")
@@ -244,7 +261,7 @@ elif page == "2026 Roster Lab":
     fig.update_traces(textposition="top center")
     st.plotly_chart(style_fig(fig,600),use_container_width=True)
     explain("Plain-English call", "The offense has proven anchors at quarterback, running back, receiver, and four line positions. The defense has three returning starters but adds experienced transfers. That creates a high-ceiling roster with asymmetric uncertainty: offensive roles can be optimized immediately; defensive combinations should be treated as an early-season learning portfolio.")
-    st.dataframe(r.sort_values(["Unit","Situation_Fit"],ascending=[True,False]),use_container_width=True,hide_index=True)
+    display_aligned_table(r.sort_values(["Unit","Situation_Fit"],ascending=[True,False]),left_columns=["Player"])
 
 elif page == "Situational Lineups":
     st.subheader("Data-Recommended Personnel by Season and Situation")
@@ -285,7 +302,7 @@ elif page == "Situational Lineups":
     explain("What the comparison says",f"For {situation.lower()}, the {int(leader.Season)} candidate group ranks highest among the selected rosters with a {leader['Personnel Fit Index']:.1f} fit index. The index compares the surrounding team environment; the named players are the highest-priority candidate pool by position and public production evidence.")
     compare_display=compare_table.copy()
     compare_display["Season"]=compare_display["Season"].astype(int).astype(str)
-    st.dataframe(compare_display,use_container_width=True,hide_index=True)
+    display_aligned_table(compare_display,left_columns=["Top Skill / Coverage Anchor"])
     st.caption("Confidence is highest for recent seasons with complete official statistics and established roles. The 2026 score is a preseason scenario and will become more reliable after game-level evidence is available.")
 
 elif page == "Draft Pipeline":
@@ -301,7 +318,7 @@ elif page == "Draft Pipeline":
     draft_compare=dd[dd.Season.isin(comparison_seasons+[2026])][["Season","Draft_Picks","First_Rounders","Postseason"]].copy()
     draft_compare.columns=["Draft Year","Total Picks","First-Round Picks","Season Context"]
     draft_compare["Draft Year"]=draft_compare["Draft Year"].astype(int).astype(str)
-    st.dataframe(draft_compare,use_container_width=True,hide_index=True)
+    display_aligned_table(draft_compare,left_columns=["Season Context"])
     explain("Plain-English call", "The 2016 and 2024 championship-cycle classes are the strongest recent draft-output benchmarks. The 2026 class has first-round star power, but its total size remains a projection. A strong 2026 season can increase the middle-round population by creating more evaluated snaps for the rebuilt defense.")
     st.markdown('<div class="guardrail"><b>Draft guardrail:</b> 2026 values are scenario assumptions, not declarations or final draft grades. Eligibility decisions, injuries, and player returns can materially change the class.</div>',unsafe_allow_html=True)
 
@@ -365,4 +382,4 @@ else:
     st.caption("The source table intentionally shows every complete season; it is a data dictionary and audit surface rather than a filtered performance visual.")
     source_table=seasons.copy()
     source_table["Season"]=source_table["Season"].astype(int).astype(str)
-    st.dataframe(source_table,use_container_width=True,hide_index=True)
+    display_aligned_table(source_table,left_columns=["Postseason"])
