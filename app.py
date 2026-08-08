@@ -1,4 +1,5 @@
 from pathlib import Path
+from html import escape
 import math
 import numpy as np
 import pandas as pd
@@ -51,6 +52,13 @@ div[data-baseweb="select"] span, div[data-baseweb="input"] input { color:#171717
 .guardrail { background:#fff6dc; border-left:6px solid #D6A11D; color:#302500; padding:14px 18px; border-radius:10px; text-align:left; }
 .lineup { background:#fff; border:1px solid #ddd; border-radius:14px; padding:16px; text-align:center; min-height:76px; display:flex; flex-direction:column; justify-content:center; }
 .lineup b { color:#BA0C2F; }
+.aligned-table-wrap { width:100%; max-height:560px; overflow:auto; background:#fff; border:1px solid #ddd; border-radius:14px; }
+.aligned-table { width:100%; min-width:max-content; border-collapse:separate; border-spacing:0; color:#171717; }
+.aligned-table th { position:sticky; top:0; z-index:2; padding:12px 14px; background:#f7f7f7; color:#666; font-weight:600; text-align:center; white-space:nowrap; border-right:1px solid #ddd; border-bottom:1px solid #ddd; }
+.aligned-table td { padding:12px 14px; text-align:center; vertical-align:middle; white-space:nowrap; border-right:1px solid #e1e1e1; border-bottom:1px solid #e1e1e1; }
+.aligned-table td.text-left { text-align:left; }
+.aligned-table th:last-child,.aligned-table td:last-child { border-right:0; }
+.aligned-table tr:last-child td { border-bottom:0; }
 .small { font-size:.84rem; color:#555; }
 h1,h2,h3 { color:#222; }
 [data-testid="stMetricValue"] { color:#BA0C2F; }
@@ -91,21 +99,32 @@ def style_fig(fig, height=450):
     return fig
 
 def display_aligned_table(df, left_columns=None):
-    """Center concise values while leaving names and narrative fields readable."""
-    left_columns=set(left_columns or [])
-    centered=[column for column in df.columns if column not in left_columns]
-    styler=df.style
-    if centered:
-        styler=styler.set_properties(subset=centered,**{"text-align":"center"})
-    if left_columns:
-        existing_left=[column for column in df.columns if column in left_columns]
-        if existing_left:
-            styler=styler.set_properties(subset=existing_left,**{"text-align":"left"})
-    styler=styler.set_table_styles([
-        {"selector":"th","props":[("text-align","center")]},
-        {"selector":"td","props":[("vertical-align","middle")]},
-    ])
-    st.dataframe(styler,use_container_width=True,hide_index=True)
+    """Render deterministic alignment instead of the data grid's type defaults."""
+    left_columns = set(left_columns or [])
+
+    def format_value(value):
+        if pd.isna(value):
+            return ""
+        if isinstance(value, (int, np.integer)):
+            return str(int(value))
+        if isinstance(value, (float, np.floating)):
+            return f"{float(value):.2f}".rstrip("0").rstrip(".")
+        return str(value)
+
+    headers = "".join(f"<th>{escape(str(column))}</th>" for column in df.columns)
+    rows = []
+    for _, row in df.iterrows():
+        cells = []
+        for column in df.columns:
+            css_class = ' class="text-left"' if column in left_columns else ""
+            cells.append(f"<td{css_class}>{escape(format_value(row[column]))}</td>")
+        rows.append(f"<tr>{''.join(cells)}</tr>")
+    table = (
+        '<div class="aligned-table-wrap"><table class="aligned-table">'
+        f"<thead><tr>{headers}</tr></thead><tbody>{''.join(rows)}</tbody>"
+        "</table></div>"
+    )
+    st.markdown(table, unsafe_allow_html=True)
 
 def personnel_score(season_row, situation):
     """Transparent team-context score used to compare candidate personnel groups."""
