@@ -1,0 +1,25 @@
+Player,Position,Unit,Experience_Score,Production_Score,Situation_Fit,Returning_Starter
+Julian Sayin,QB,Offense,92,96,95,Yes
+Bo Jackson,RB,Offense,82,91,90,Yes
+Jeremiah Smith,WR,Offense,96,99,99,Yes
+Brandon Inniss,WR,Offense,93,85,90,Yes
+Devin McCuin,WR,Offense,88,80,84,No
+Carson Hinzman,C,Offense,96,92,94,Yes
+Luke Montgomery,G,Offense,91,90,92,Yes
+Austin Siereveld,G,Offense,87,86,90,Yes
+Phillip Daniels,T,Offense,86,84,89,Yes
+Mason Williams,TE,Offense,90,78,88,No
+Hunter Welcing,TE,Offense,84,75,85,No
+Kenyatta Jackson Jr.,DE,Defense,96,88,94,Yes
+James Smith,DT,Defense,90,84,90,No
+John Walker,DT,Defense,89,83,89,No
+Qua Russaw,DE,Defense,88,82,94,No
+Christian Alliegro,LB,Defense,87,82,90,No
+Riley Pettijohn,LB,Defense,72,76,92,No
+Jermaine Mathews Jr.,CB,Defense,96,91,97,Yes
+Jaylen McClain,SAF,Defense,90,87,94,Yes
+Terry Moore,SAF,Defense,91,84,93,No
+Earl Little Jr.,CB,Defense,88,82,95,No
+Devin Sanchez,CB,Defense,70,78,96,No
+Joe McGuire,P,Special Teams,88,82,90,Yes
+
