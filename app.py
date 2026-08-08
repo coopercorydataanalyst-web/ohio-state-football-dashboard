@@ -43,13 +43,13 @@ div[data-baseweb="select"] span, div[data-baseweb="input"] input { color:#171717
 .hero { background:linear-gradient(120deg,#121212 0%,#343434 62%,#BA0C2F 100%); color:#fff; padding:28px 32px; border-radius:22px; box-shadow:0 12px 35px #0002; }
 .hero h1 { margin:0; font-size:2.6rem; letter-spacing:-1px; color:#fff; }
 .hero p { font-size:1.05rem; color:#eee; margin:6px 0 0; }
-.metric-card { background:#fff; border:1px solid #ddd; border-top:5px solid #BA0C2F; padding:18px; border-radius:15px; min-height:130px; box-shadow:0 7px 22px #00000010; }
+.metric-card { background:#fff; border:1px solid #ddd; border-top:5px solid #BA0C2F; padding:18px; border-radius:15px; min-height:130px; box-shadow:0 7px 22px #00000010; text-align:center; display:flex; flex-direction:column; justify-content:center; }
 .metric-card .label { color:#555; font-weight:700; font-size:.9rem; text-transform:uppercase; letter-spacing:.04em; }
 .metric-card .value { color:#BA0C2F; font-size:2rem; font-weight:900; margin-top:7px; }
 .metric-card .note { color:#555; font-size:.85rem; }
-.callout { background:#fff; color:#222; border-left:7px solid #BA0C2F; border-radius:12px; padding:16px 20px; margin:12px 0 20px; }
-.guardrail { background:#fff6dc; border-left:6px solid #D6A11D; color:#302500; padding:14px 18px; border-radius:10px; }
-.lineup { background:#fff; border:1px solid #ddd; border-radius:14px; padding:16px; }
+.callout { background:#fff; color:#222; border-left:7px solid #BA0C2F; border-radius:12px; padding:16px 20px; margin:12px 0 20px; text-align:left; }
+.guardrail { background:#fff6dc; border-left:6px solid #D6A11D; color:#302500; padding:14px 18px; border-radius:10px; text-align:left; }
+.lineup { background:#fff; border:1px solid #ddd; border-radius:14px; padding:16px; text-align:center; min-height:76px; display:flex; flex-direction:column; justify-content:center; }
 .lineup b { color:#BA0C2F; }
 .small { font-size:.84rem; color:#555; }
 h1,h2,h3 { color:#222; }
