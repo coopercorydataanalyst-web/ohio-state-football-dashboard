@@ -21,6 +21,25 @@ st.markdown("""
 [data-testid="stSidebar"] svg { fill:#fff !important; }
 div[data-baseweb="select"] > div, div[data-baseweb="input"] > div { background:#fff !important; color:#171717 !important; }
 div[data-baseweb="select"] span, div[data-baseweb="input"] input { color:#171717 !important; -webkit-text-fill-color:#171717 !important; }
+/* Keep every value inside white Streamlit controls dark.  The sidebar's
+   white-text rule is intentionally broad, so these more-specific rules must
+   follow it to cover Streamlit's nested BaseWeb markup in all UI states. */
+[data-testid="stSidebar"] div[data-baseweb="select"],
+[data-testid="stSidebar"] div[data-baseweb="select"] *,
+[data-testid="stSidebar"] div[data-baseweb="input"],
+[data-testid="stSidebar"] div[data-baseweb="input"] *,
+[data-testid="stSidebar"] [role="combobox"],
+[data-testid="stSidebar"] [role="combobox"] * {
+    color:#171717 !important;
+    -webkit-text-fill-color:#171717 !important;
+}
+[data-testid="stSidebar"] div[data-baseweb="select"] svg,
+[data-testid="stSidebar"] [role="combobox"] svg { fill:#171717 !important; }
+[data-baseweb="popover"] [role="option"],
+[data-baseweb="popover"] [role="option"] * {
+    color:#171717 !important;
+    -webkit-text-fill-color:#171717 !important;
+}
 .hero { background:linear-gradient(120deg,#121212 0%,#343434 62%,#BA0C2F 100%); color:#fff; padding:28px 32px; border-radius:22px; box-shadow:0 12px 35px #0002; }
 .hero h1 { margin:0; font-size:2.6rem; letter-spacing:-1px; color:#fff; }
 .hero p { font-size:1.05rem; color:#eee; margin:6px 0 0; }
