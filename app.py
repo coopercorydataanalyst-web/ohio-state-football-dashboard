@@ -213,7 +213,9 @@ elif page == "Era & Unit Rankings":
         st.caption(f"Within the selected seasons, {int(strongest.Season)} leads {int(weakest.Season)} by {strongest[metric]-weakest[metric]:.1f} index points.")
     table=seasons[["Season","Wins","Losses","Points_For","Points_Against","Off_YPG","Def_YPG","Third_Down_Off","Third_Down_Def","Postseason"]].copy()
     table.columns=["Season","Wins","Losses","Points / Game","Points Allowed / Game","Offense Yards / Game","Defense Yards Allowed / Game","3rd Down Offense %","3rd Down Defense %","Postseason"]
-    st.dataframe(table.sort_values("Season",ascending=False),use_container_width=True,hide_index=True)
+    table=table.sort_values("Season",ascending=False)
+    table["Season"]=table["Season"].astype(int).astype(str)
+    st.dataframe(table,use_container_width=True,hide_index=True)
 
 elif page == "Coverage & Third Down":
     st.subheader("Coverage Suitability and Money-Down Performance")
@@ -221,11 +223,13 @@ elif page == "Coverage & Third Down":
     c1,c2=st.columns(2)
     with c1:
         coverage_compare=comparison.melt(id_vars="Season",value_vars=["Man_Fit_Model","Zone_Fit_Model"],var_name="Profile",value_name="Modeled Fit")
+        coverage_compare["Season"]=coverage_compare["Season"].astype(int).astype(str)
         coverage_compare["Profile"]=coverage_compare.Profile.map({"Man_Fit_Model":"Man Suitability","Zone_Fit_Model":"Zone Suitability"})
         fig=px.bar(coverage_compare,x="Season",y="Modeled Fit",color="Profile",barmode="group",text=coverage_compare["Modeled Fit"].round(1),color_discrete_sequence=[SCARLET,GRAY],labels={"Modeled Fit":"Modeled Fit (0–100)"})
         st.plotly_chart(style_fig(fig),use_container_width=True)
     with c2:
         td=comparison.melt(id_vars="Season",value_vars=["Third_Down_Off","Third_Down_Def"],var_name="Metric",value_name="Rate")
+        td["Season"]=td["Season"].astype(int).astype(str)
         td["Metric"]=td.Metric.map({"Third_Down_Off":"Offensive Conversion %","Third_Down_Def":"Opponent Conversion %"})
         fig=px.bar(td,x="Season",y="Rate",color="Metric",barmode="group",text=td.Rate.map(lambda x:f"{x:.1f}%"),color_discrete_map={"Offensive Conversion %":SCARLET,"Opponent Conversion %":GRAY})
         st.plotly_chart(style_fig(fig),use_container_width=True)
@@ -279,7 +283,9 @@ elif page == "Situational Lineups":
     compare_table=pd.DataFrame(results).sort_values("Personnel Fit Index",ascending=False)
     leader=compare_table.iloc[0]
     explain("What the comparison says",f"For {situation.lower()}, the {int(leader.Season)} candidate group ranks highest among the selected rosters with a {leader['Personnel Fit Index']:.1f} fit index. The index compares the surrounding team environment; the named players are the highest-priority candidate pool by position and public production evidence.")
-    st.dataframe(compare_table,use_container_width=True,hide_index=True)
+    compare_display=compare_table.copy()
+    compare_display["Season"]=compare_display["Season"].astype(int).astype(str)
+    st.dataframe(compare_display,use_container_width=True,hide_index=True)
     st.caption("Confidence is highest for recent seasons with complete official statistics and established roles. The 2026 score is a preseason scenario and will become more reliable after game-level evidence is available.")
 
 elif page == "Draft Pipeline":
@@ -287,13 +293,14 @@ elif page == "Draft Pipeline":
     d=seasons[["Season","Draft_Picks","First_Rounders","Wins","Postseason"]].copy()
     projection=pd.DataFrame([{"Season":2026,"Draft_Picks":9,"First_Rounders":3,"Wins":np.nan,"Postseason":"Pre-draft projection"}])
     dd=pd.concat([d,projection],ignore_index=True)
+    dd["Season Label"]=dd["Season"].astype(int).astype(str)
     fig=go.Figure()
-    fig.add_bar(x=dd.Season,y=dd.Draft_Picks,name="Total Picks",marker_color=GRAY,text=dd.Draft_Picks)
-    fig.add_bar(x=dd.Season,y=dd.First_Rounders,name="First Round",marker_color=SCARLET,text=dd.First_Rounders)
-    fig.add_vrect(x0=2025.5,x1=2026.5,fillcolor=GOLD,opacity=.12,line_width=0,annotation_text="Modeled")
+    fig.add_bar(x=dd["Season Label"],y=dd.Draft_Picks,name="Total Picks",marker_color=GRAY,text=dd.Draft_Picks)
+    fig.add_bar(x=dd["Season Label"],y=dd.First_Rounders,name="First Round",marker_color=SCARLET,text=dd.First_Rounders)
     st.plotly_chart(style_fig(fig,500),use_container_width=True)
     draft_compare=dd[dd.Season.isin(comparison_seasons+[2026])][["Season","Draft_Picks","First_Rounders","Postseason"]].copy()
     draft_compare.columns=["Draft Year","Total Picks","First-Round Picks","Season Context"]
+    draft_compare["Draft Year"]=draft_compare["Draft Year"].astype(int).astype(str)
     st.dataframe(draft_compare,use_container_width=True,hide_index=True)
     explain("Plain-English call", "The 2016 and 2024 championship-cycle classes are the strongest recent draft-output benchmarks. The 2026 class has first-round star power, but its total size remains a projection. A strong 2026 season can increase the middle-round population by creating more evaluated snaps for the rebuilt defense.")
     st.markdown('<div class="guardrail"><b>Draft guardrail:</b> 2026 values are scenario assumptions, not declarations or final draft grades. Eligibility decisions, injuries, and player returns can materially change the class.</div>',unsafe_allow_html=True)
@@ -356,4 +363,6 @@ else:
 """)
     st.markdown("**Source links:** [Ohio State 2026 roster](https://ohiostatebuckeyes.com/sports/football/roster) • [Official statistics](https://ohiostatebuckeyes.com/sports/football/stats/2025-26) • [Official 2026 spring notes](https://ohiostatebuckeyes.com/documents/download/2026/4/17/2026_Ohio_State_Football_-_Spring_Game_Notes.pdf)")
     st.caption("The source table intentionally shows every complete season; it is a data dictionary and audit surface rather than a filtered performance visual.")
-    st.dataframe(seasons,use_container_width=True,hide_index=True)
+    source_table=seasons.copy()
+    source_table["Season"]=source_table["Season"].astype(int).astype(str)
+    st.dataframe(source_table,use_container_width=True,hide_index=True)
