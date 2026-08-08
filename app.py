@@ -62,6 +62,7 @@ def load_data():
     seasons = pd.read_csv(ROOT / "data/season_summary.csv")
     schedule = pd.read_csv(ROOT / "data/schedule_2026.csv", parse_dates=["Date"])
     roster = pd.read_csv(ROOT / "data/roster_core_2026.csv")
+    personnel = pd.read_csv(ROOT / "data/personnel_candidates.csv")
     seasons["Win_Pct"] = seasons.Wins / (seasons.Wins + seasons.Losses)
     seasons["Point_Margin"] = seasons.Points_For - seasons.Points_Against
     for c in ["Points_For", "Off_YPG", "Third_Down_Off", "Win_Pct"]:
@@ -73,9 +74,9 @@ def load_data():
     seasons["Defense_Index"] = .55*seasons.Points_Against_pct + .3*seasons.Def_YPG_pct + .15*seasons.Third_Down_Def_pct
     seasons["Man_Fit_Model"] = (.45*seasons.Points_Against_pct + .35*seasons.Def_YPG_pct + .20*seasons.Third_Down_Def_pct).round(1)
     seasons["Zone_Fit_Model"] = (.35*seasons.Points_Against_pct + .25*seasons.Def_YPG_pct + .40*seasons.Third_Down_Def_pct).round(1)
-    return seasons, schedule, roster
+    return seasons, schedule, roster, personnel
 
-seasons, schedule, roster = load_data()
+seasons, schedule, roster, personnel = load_data()
 
 def metric_card(label, value, note=""):
     st.markdown(f'<div class="metric-card"><div class="label">{label}</div><div class="value">{value}</div><div class="note">{note}</div></div>', unsafe_allow_html=True)
@@ -88,6 +89,38 @@ def style_fig(fig, height=450):
     fig.update_xaxes(gridcolor="#ececec", linecolor="#aaa")
     fig.update_yaxes(gridcolor="#ececec", linecolor="#aaa")
     return fig
+
+def personnel_score(season_row, situation):
+    """Transparent team-context score used to compare candidate personnel groups."""
+    weights = {
+        "Third-and-Long Offense": ("Offense_Index", .45, "Third_Down_Off_pct", .35, "Overall_Index", .20),
+        "Third-and-Short Offense": ("Points_For_pct", .35, "Offense_Index", .35, "Overall_Index", .30),
+        "Goal Line / Opponent's 10": ("Points_For_pct", .45, "Offense_Index", .30, "Overall_Index", .25),
+        "Backed Up Inside Own 10": ("Overall_Index", .45, "Offense_Index", .30, "Win_Pct_pct", .25),
+        "Two-Minute Offense": ("Offense_Index", .45, "Third_Down_Off_pct", .30, "Points_For_pct", .25),
+        "Man-Coverage Defense": ("Man_Fit_Model", .55, "Defense_Index", .30, "Third_Down_Def_pct", .15),
+        "Zone-Coverage Defense": ("Zone_Fit_Model", .55, "Defense_Index", .25, "Third_Down_Def_pct", .20),
+        "Third-and-Long Defense": ("Third_Down_Def_pct", .50, "Defense_Index", .35, "Man_Fit_Model", .15),
+        "Short-Yardage / Goal-Line Defense": ("Defense_Index", .55, "Overall_Index", .25, "Third_Down_Def_pct", .20),
+    }
+    a,wa,b,wb,c,wc = weights[situation]
+    return round(float(season_row[a]*wa + season_row[b]*wb + season_row[c]*wc),1)
+
+def situation_roles(situation):
+    offense = {
+        "Third-and-Long Offense":["QB","RB","WR1","WR2","WR3","TE","OL_Core"],
+        "Third-and-Short Offense":["QB","RB","WR1","TE","OL_Core"],
+        "Goal Line / Opponent's 10":["QB","RB","WR1","WR2","TE","OL_Core"],
+        "Backed Up Inside Own 10":["QB","RB","WR1","WR2","TE","OL_Core"],
+        "Two-Minute Offense":["QB","RB","WR1","WR2","WR3","TE","OL_Core"],
+    }
+    defense = {
+        "Man-Coverage Defense":["EDGE","DT","LB","CB1","CB2","Nickel","Safety1"],
+        "Zone-Coverage Defense":["EDGE","DT","LB","CB1","CB2","Nickel","Safety1","Safety2"],
+        "Third-and-Long Defense":["EDGE","DT","LB","CB1","CB2","Nickel","Safety1","Safety2"],
+        "Short-Yardage / Goal-Line Defense":["EDGE","DT","LB","CB1","CB2","Safety1"],
+    }
+    return offense.get(situation,defense.get(situation,[]))
 
 with st.sidebar:
     st.image(str(ROOT / "assets/block_o.svg"), width=90)
@@ -116,14 +149,14 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 st.caption("Independent analytical portfolio project. Ohio State marks belong to The Ohio State University. Updated for the 2026 preseason; projections are not official team decisions.")
 
-historical_pages = {"Executive War Room", "Era & Unit Rankings", "Coverage & Third Down", "Draft Pipeline"}
+historical_pages = {"Executive War Room", "Era & Unit Rankings", "Coverage & Third Down", "Situational Lineups", "Draft Pipeline"}
 if page in historical_pages:
     st.markdown(
         f'<div class="callout"><b>Active comparison:</b> {", ".join(map(str, comparison_seasons))}. '
         'Historical rankings use complete-season results; the 2026 profile is shown separately as a preseason model.</div>',
         unsafe_allow_html=True,
     )
-elif page in {"2026 Roster Lab", "Situational Lineups", "Season Simulator"}:
+elif page in {"2026 Roster Lab", "Season Simulator"}:
     st.markdown(
         '<div class="callout"><b>Active season:</b> 2026 preseason. These pages use the current roster, schedule, and scenario assumptions—not a historical date filter.</div>',
         unsafe_allow_html=True,
@@ -210,22 +243,44 @@ elif page == "2026 Roster Lab":
     st.dataframe(r.sort_values(["Unit","Situation_Fit"],ascending=[True,False]),use_container_width=True,hide_index=True)
 
 elif page == "Situational Lineups":
-    st.subheader("Recommended Situational Personnel — Provisional Model")
-    situation=st.selectbox("Game Situation",["Base Offense (11 personnel)","Short Yardage / Goal Line","Third-and-Long Offense","Base Defense (4-2-5)","Nickel / Passing Down","Dime / Two-Minute"])
-    lineups={
-      "Base Offense (11 personnel)":{"QB":"Julian Sayin","RB":"Bo Jackson","WR":"Jeremiah Smith • Brandon Inniss • Devin McCuin","TE":"Mason Williams","OL":"Phillip Daniels • Luke Montgomery • Carson Hinzman • Austin Siereveld • competition at RT"},
-      "Short Yardage / Goal Line":{"QB":"Julian Sayin","RB":"Bo Jackson","WR":"Jeremiah Smith • Brandon Inniss","TE":"Mason Williams • Hunter Welcing","OL":"Daniels • Montgomery • Hinzman • Siereveld • best power-grade RT"},
-      "Third-and-Long Offense":{"QB":"Julian Sayin","RB":"Bo Jackson","WR":"Jeremiah Smith • Brandon Inniss • Kyle Parker","TE / Flex":"Mason Williams","Protection":"Five best pass protectors; release RB only after pressure check"},
-      "Base Defense (4-2-5)":{"EDGE":"Kenyatta Jackson Jr. • Qua Russaw","DT":"James Smith • John Walker","LB":"Christian Alliegro • Riley Pettijohn","CB":"Jermaine Mathews Jr. • Earl Little Jr.","SAF / Nickel":"Jaylen McClain • Terry Moore • Devin Sanchez"},
-      "Nickel / Passing Down":{"Rush":"Kenyatta Jackson Jr. • Qua Russaw • Beau Atkinson • James Smith","LB":"Christian Alliegro","CB":"Jermaine Mathews Jr. • Earl Little Jr. • Devin Sanchez","SAF":"Jaylen McClain • Terry Moore"},
-      "Dime / Two-Minute":{"Rush":"Jackson Jr. • Russaw • Atkinson","Spy / Hook":"Alliegro","Coverage":"Mathews Jr. • Little Jr. • Sanchez • McClain • Moore • best camp dime DB"}
-    }
-    selected=lineups[situation]
-    cols=st.columns(min(3,len(selected)))
-    for i,(role,names) in enumerate(selected.items()):
-        with cols[i%len(cols)]: st.markdown(f'<div class="lineup"><b>{role}</b><br>{names}</div>',unsafe_allow_html=True)
-    explain("How this was determined", "The model prioritizes returning-start experience, documented production, positional fit, and the specific stress created by the situation. It does not have camp practice grades, injuries, availability, or the coaches’ current installation. Use it as a question generator and personnel comparison—not as an official depth chart.")
-    st.markdown("**Highest-leverage unresolved competitions:** right tackle, second linebacker, interior defensive rotation, third corner/nickel, and the final pass-rush package.")
+    st.subheader("Data-Recommended Personnel by Season and Situation")
+    st.markdown('<div class="guardrail"><b>Interpretation:</b> These are the players the model says <i>should</i> form the strongest personnel group from each roster—not a reconstruction of who coaches actually deployed. Public statistics do not contain complete snap-level blocking, route, or coverage grades, so the model combines verified production, roster role, team efficiency, and position-specific fit.</div>',unsafe_allow_html=True)
+    situation=st.selectbox("Game Situation",[
+        "Third-and-Long Offense","Third-and-Short Offense","Goal Line / Opponent's 10",
+        "Backed Up Inside Own 10","Two-Minute Offense","Man-Coverage Defense",
+        "Zone-Coverage Defense","Third-and-Long Defense","Short-Yardage / Goal-Line Defense"
+    ])
+    include_2026=st.checkbox("Include the 2026 preseason roster model",value=True)
+    lineup_years=comparison_seasons.copy()
+    if include_2026 and 2026 not in lineup_years:
+        lineup_years.append(2026)
+    role_labels={"OL_Core":"Offensive Line Core","WR1":"WR 1","WR2":"WR 2","WR3":"WR 3","CB1":"CB 1","CB2":"CB 2","Safety1":"Safety 1","Safety2":"Safety 2"}
+    results=[]
+    display_cols=st.columns(min(3,max(1,len(lineup_years))))
+    for i,season in enumerate(lineup_years):
+        candidate=personnel[personnel.Season==season].iloc[0]
+        if season == 2026:
+            season_row=seasons[seasons.Season==2025].iloc[0].copy()
+            season_row["Offense_Index"]=min(100,season_row.Offense_Index+7)
+            season_row["Defense_Index"]=max(38,season_row.Defense_Index-27)
+            season_row["Man_Fit_Model"]=max(40,season_row.Man_Fit_Model-24)
+            season_row["Zone_Fit_Model"]=max(42,season_row.Zone_Fit_Model-20)
+        else:
+            season_row=seasons[seasons.Season==season].iloc[0]
+        score=personnel_score(season_row,situation)
+        confidence=int(candidate.Data_Confidence)
+        roles=situation_roles(situation)
+        with display_cols[i%len(display_cols)]:
+            st.markdown(f'<div class="metric-card"><div class="label">{season} Recommended Group</div><div class="value">{score:.1f}</div><div class="note">Personnel fit index • Evidence confidence {confidence}/100</div></div>',unsafe_allow_html=True)
+            for role in roles:
+                st.markdown(f'<div class="lineup"><b>{role_labels.get(role,role)}</b><br>{candidate[role]}</div>',unsafe_allow_html=True)
+        anchor=candidate.WR1 if "QB" in roles else candidate.CB1
+        results.append({"Season":season,"Personnel Fit Index":score,"Evidence Confidence":confidence,"Top Skill / Coverage Anchor":anchor})
+    compare_table=pd.DataFrame(results).sort_values("Personnel Fit Index",ascending=False)
+    leader=compare_table.iloc[0]
+    explain("What the comparison says",f"For {situation.lower()}, the {int(leader.Season)} candidate group ranks highest among the selected rosters with a {leader['Personnel Fit Index']:.1f} fit index. The index compares the surrounding team environment; the named players are the highest-priority candidate pool by position and public production evidence.")
+    st.dataframe(compare_table,use_container_width=True,hide_index=True)
+    st.caption("Confidence is highest for recent seasons with complete official statistics and established roles. The 2026 score is a preseason scenario and will become more reliable after game-level evidence is available.")
 
 elif page == "Draft Pipeline":
     st.subheader("NFL Draft Class Strength and Development Yield")
@@ -289,6 +344,7 @@ else:
 - **Overall Index:** weighted percentile blend of winning percentage, scoring margin components, yards, and third-down performance.
 - **Coverage Suitability:** defensive outcome proxy; it does not identify actual man/zone calls.
 - **Roster scores:** transparent planning scores using experience, prior production, and situational fit.
+- **Recommended personnel:** the strongest position-appropriate candidate group based on public roster roles, production evidence, and the selected season's team-context efficiency. It is an optimization recommendation, not the observed historical lineup.
 - **Season simulation:** 30,000 seeded simulations using opponent-tier probabilities and adjustable offense, defense, and volatility assumptions.
 
 **Known limitations**
