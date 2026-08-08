@@ -97,10 +97,15 @@ with st.sidebar:
         "2026 Roster Lab", "Situational Lineups", "Draft Pipeline", "Season Simulator", "Methods & Sources"
     ])
     season_options = seasons.Season.astype(int).tolist()
-    comparison_year_a = st.selectbox("Comparison Season A", season_options, index=len(season_options)-2)
-    comparison_year_b = st.selectbox("Comparison Season B", season_options, index=len(season_options)-1)
-    if comparison_year_a == comparison_year_b:
-        st.warning("Choose two different seasons for a meaningful comparison.")
+    selected_seasons = st.multiselect(
+        "Comparison Seasons",
+        season_options,
+        default=season_options[-3:],
+        help="Select two, three, or more complete seasons. Checked seasons update every historical comparison visual.",
+    )
+    if len(selected_seasons) < 2:
+        st.warning("Select at least two seasons for a meaningful comparison.")
+    comparison_seasons = sorted(selected_seasons) if selected_seasons else season_options[-3:]
     st.caption("All white input fields use dark text for accessibility. Model outputs are labeled explicitly.")
 
 st.markdown(f"""
@@ -114,7 +119,7 @@ st.caption("Independent analytical portfolio project. Ohio State marks belong to
 historical_pages = {"Executive War Room", "Era & Unit Rankings", "Coverage & Third Down", "Draft Pipeline"}
 if page in historical_pages:
     st.markdown(
-        f'<div class="callout"><b>Active comparison:</b> {comparison_year_a} season versus {comparison_year_b} season. '
+        f'<div class="callout"><b>Active comparison:</b> {", ".join(map(str, comparison_seasons))}. '
         'Historical rankings use complete-season results; the 2026 profile is shown separately as a preseason model.</div>',
         unsafe_allow_html=True,
     )
@@ -125,11 +130,11 @@ elif page in {"2026 Roster Lab", "Situational Lineups", "Season Simulator"}:
     )
 else:
     st.markdown(
-        f'<div class="callout"><b>Source coverage:</b> Complete seasons 2015–2025. Sidebar comparison: {comparison_year_a} versus {comparison_year_b}.</div>',
+        f'<div class="callout"><b>Source coverage:</b> Complete seasons 2015–2025. Selected comparison seasons: {", ".join(map(str, comparison_seasons))}.</div>',
         unsafe_allow_html=True,
     )
 
-comparison = seasons[seasons.Season.isin([comparison_year_a, comparison_year_b])].sort_values("Season")
+comparison = seasons[seasons.Season.isin(comparison_seasons)].sort_values("Season")
 
 if page == "Executive War Room":
     best = seasons.loc[seasons.Overall_Index.idxmax()]
@@ -142,15 +147,15 @@ if page == "Executive War Room":
     with c4: metric_card("2026 Returning Starters", "11", "8 offense • 3 defense • plus returning punter")
     explain("What the decision-maker should know", "The 2024 championship roster is the strongest balanced benchmark in this window, while 2021 sets the offensive ceiling and 2025 sets the defensive ceiling. The 2026 team returns an unusually established offensive core but must replace eight defensive starters. The strategic question is therefore not whether the offense can contend—it is how quickly the rebuilt defense can become playoff-stable.")
     radar_cols = ["Overall_Index","Offense_Index","Defense_Index","Third_Down_Off_pct","Third_Down_Def_pct"]
-    hist_a = seasons[seasons.Season==comparison_year_a].iloc[0]
-    hist_b = seasons[seasons.Season==comparison_year_b].iloc[0]
     current_proxy = seasons[seasons.Season==2025].iloc[0].copy()
     current_proxy["Offense_Index"] = min(100,current_proxy.Offense_Index+7)
     current_proxy["Defense_Index"] = max(38,current_proxy.Defense_Index-27)
     fig = go.Figure()
     labels=["Overall","Offense","Defense","3rd-Down Offense","3rd-Down Defense"]
-    fig.add_trace(go.Scatterpolar(r=[hist_a[x] for x in radar_cols],theta=labels,fill="toself",name=str(comparison_year_a),line_color=GRAY))
-    fig.add_trace(go.Scatterpolar(r=[hist_b[x] for x in radar_cols],theta=labels,fill="toself",name=str(comparison_year_b),line_color=GOLD))
+    palette=[GRAY,GOLD,"#7A0019","#4B4B4B","#E5B53A","#9B5570"]
+    for i,season in enumerate(comparison_seasons):
+        hist_row=seasons[seasons.Season==season].iloc[0]
+        fig.add_trace(go.Scatterpolar(r=[hist_row[x] for x in radar_cols],theta=labels,fill="toself",name=str(season),line_color=palette[i%len(palette)],opacity=.64))
     fig.add_trace(go.Scatterpolar(r=[current_proxy[x] for x in radar_cols],theta=labels,fill="toself",name="2026 preseason profile",line_color=SCARLET))
     fig.update_layout(polar=dict(radialaxis=dict(visible=True,range=[0,100])),height=500,paper_bgcolor="white",font_color="#222")
     st.plotly_chart(fig,use_container_width=True)
@@ -164,12 +169,15 @@ elif page == "Era & Unit Rankings":
     st.plotly_chart(style_fig(fig,510),use_container_width=True)
     top=d.iloc[-1]
     explain("Plain-English call", f"{int(top.Season)} ranks first for this view. The index combines results and underlying unit performance; it is designed to avoid declaring a high-scoring team 'best' when its defense or postseason result was materially weaker.")
-    a_row=seasons.loc[seasons.Season==comparison_year_a].iloc[0]
-    b_row=seasons.loc[seasons.Season==comparison_year_b].iloc[0]
-    c1,c2,c3=st.columns(3)
-    with c1: metric_card(f"{comparison_year_a} {metric.replace('_Index','')} Index",f"{a_row[metric]:.1f}",f"{int(a_row.Wins)}-{int(a_row.Losses)} • {a_row.Postseason}")
-    with c2: metric_card(f"{comparison_year_b} {metric.replace('_Index','')} Index",f"{b_row[metric]:.1f}",f"{int(b_row.Wins)}-{int(b_row.Losses)} • {b_row.Postseason}")
-    with c3: metric_card("Comparison Gap",f"{abs(b_row[metric]-a_row[metric]):.1f}",f"{comparison_year_b if b_row[metric] >= a_row[metric] else comparison_year_a} leads")
+    selected_rows=seasons[seasons.Season.isin(comparison_seasons)].sort_values(metric,ascending=False)
+    card_cols=st.columns(min(4,max(1,len(selected_rows))))
+    for i,(_,row) in enumerate(selected_rows.iterrows()):
+        with card_cols[i%len(card_cols)]:
+            metric_card(f"{int(row.Season)} {metric.replace('_Index','')} Index",f"{row[metric]:.1f}",f"{int(row.Wins)}-{int(row.Losses)} • {row.Postseason}")
+    if len(selected_rows) >= 2:
+        strongest=selected_rows.iloc[0]
+        weakest=selected_rows.iloc[-1]
+        st.caption(f"Within the selected seasons, {int(strongest.Season)} leads {int(weakest.Season)} by {strongest[metric]-weakest[metric]:.1f} index points.")
     table=seasons[["Season","Wins","Losses","Points_For","Points_Against","Off_YPG","Def_YPG","Third_Down_Off","Third_Down_Def","Postseason"]].copy()
     table.columns=["Season","Wins","Losses","Points / Game","Points Allowed / Game","Offense Yards / Game","Defense Yards Allowed / Game","3rd Down Offense %","3rd Down Defense %","Postseason"]
     st.dataframe(table.sort_values("Season",ascending=False),use_container_width=True,hide_index=True)
@@ -229,7 +237,7 @@ elif page == "Draft Pipeline":
     fig.add_bar(x=dd.Season,y=dd.First_Rounders,name="First Round",marker_color=SCARLET,text=dd.First_Rounders)
     fig.add_vrect(x0=2025.5,x1=2026.5,fillcolor=GOLD,opacity=.12,line_width=0,annotation_text="Modeled")
     st.plotly_chart(style_fig(fig,500),use_container_width=True)
-    draft_compare=dd[dd.Season.isin([comparison_year_a,comparison_year_b,2026])][["Season","Draft_Picks","First_Rounders","Postseason"]].copy()
+    draft_compare=dd[dd.Season.isin(comparison_seasons+[2026])][["Season","Draft_Picks","First_Rounders","Postseason"]].copy()
     draft_compare.columns=["Draft Year","Total Picks","First-Round Picks","Season Context"]
     st.dataframe(draft_compare,use_container_width=True,hide_index=True)
     explain("Plain-English call", "The 2016 and 2024 championship-cycle classes are the strongest recent draft-output benchmarks. The 2026 class has first-round star power, but its total size remains a projection. A strong 2026 season can increase the middle-round population by creating more evaluated snaps for the rebuilt defense.")
